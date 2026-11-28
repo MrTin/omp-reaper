@@ -4,6 +4,8 @@ All notable changes. Versions follow [semver](https://semver.org); tags are `vX.
 
 ## Unreleased
 
+- `/reaper` status: separate `watching:` (live, this session) from `recent:` (log history), say `none` when empty, and color actions by severity.
+
 ## 0.1.1 - 2026-11-10
 
 - Fix: on Linux, orphans re-parented to a subreaper (`systemd --user`, CI runners) instead of PID 1 were never seen.

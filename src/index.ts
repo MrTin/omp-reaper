@@ -93,6 +93,16 @@ async function reapItem(pi: ExtensionAPI, item: Item, procs: Proc[], reason: str
 const fmtAge = (sec: number) =>
 	sec >= 86400 ? `${Math.floor(sec / 86400)}d` : sec >= 3600 ? `${Math.floor(sec / 3600)}h` : `${Math.floor(sec / 60)}m`;
 
+type Color = Parameters<ExtensionContext["ui"]["theme"]["fg"]>[0];
+const ACTION_COLOR: Record<string, Color> = {
+	reap: "error",
+	"dry-reap": "warning",
+	ask: "warning",
+	escalate: "warning",
+	hold: "accent",
+	decision: "accent",
+};
+
 export default function reaper(pi: ExtensionAPI) {
 	if (process.platform === "win32") return;
 	const z = pi.zod;
@@ -317,13 +327,22 @@ export default function reaper(pi: ExtensionAPI) {
 				return;
 			}
 
-			const state = loadState();
+			const { theme } = ctx.ui;
+			const review = Object.keys(loadState().sightings).length;
+			const watching = [...tracked.values()];
+			const recent = readLog(8);
 			const lines = [
-				`reaper${loadSettings().dryRun ? " (dry run)" : ""}: ${Object.keys(state.sightings).length} to review, ${Object.keys(loadDecisions()).length} decisions`,
-				...[...tracked.values()].map(
-					t => `  watching ${t.id} ${t.sig}: next ask in ${fmtAge(Math.max(0, t.nextCheck - Date.now()) / 1000)}${t.escalated ? " (agent did not answer)" : ""}`,
+				`${theme.bold("reaper")}${loadSettings().dryRun ? theme.fg("warning", " (dry run)") : ""}: ${theme.fg(review > 0 ? "warning" : "success", `${review} to review`)}, ${Object.keys(loadDecisions()).length} decisions`,
+				`${theme.bold("watching:")}${watching.length === 0 ? theme.fg("success", " none") : ""}`,
+				...watching.map(
+					t =>
+						`  ${theme.fg("warning", t.id)} ${t.sig}: next ask in ${fmtAge(Math.max(0, t.nextCheck - Date.now()) / 1000)}${t.escalated ? theme.fg("error", " (agent did not answer)") : ""}`,
 				),
-				...readLog(8).map(e => `  ${String(e.ts).slice(5, 16)} ${e.action} ${e.sig ?? ""} ${e.id ?? ""}`),
+				`${theme.bold("recent:")}${recent.length === 0 ? " none" : ""}`,
+				...recent.map(e => {
+					const action = String(e.action);
+					return `  ${String(e.ts).slice(5, 16)} ${theme.fg(ACTION_COLOR[action] ?? "text", action)} ${e.sig ?? ""} ${e.id ?? ""}`;
+				}),
 			];
 			ctx.ui.notify(lines.join("\n"), "info");
 		},
